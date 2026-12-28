@@ -1,0 +1,10 @@
+# Secrets
+.env*
+!.env.example
+config.js
+
+# Local tooling
+.vercel
+.claude/
+__pycache__/
+.DS_Store

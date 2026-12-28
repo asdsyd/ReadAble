@@ -1,0 +1,1200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ReadAble</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha512-BNaRQnYJYiPSqHHDb58B0yaPfCu+Wgds8Gp/gU33kqBtgNS4tSPHuGibyoeqMV/TJlSKda6FXzoEyYGjTe+vXA==" crossorigin="anonymous"></script>
+<style>
+/* ReadAble UI — soft dashboard look, HIG readability rules:
+   one system typeface, body ≥ 15px, captions ≥ 14px, all text ≥ 4.5:1, 44px touch targets,
+   meaning never by color alone (every color chip also has a text label). */
+:root{
+  --bg:#EEF0F4; --card:#FFFFFF; --well:#F4F5F8; --line:#E3E5EA;
+  --text:#1C1C1E; --sec:#3A3A3C; --muted:#56565C; --accent:#0A60D6; --ink:#1C1C1E;
+  --ok:#1D5C2E; --ok-bg:#DDF3E2; --bad:#8A1F1F; --bad-bg:#FBE3E3;
+  --r-xl:28px; --r-lg:20px; --r-md:14px;
+  --shadow:0 1px 2px rgba(16,24,40,.04),0 10px 30px rgba(16,24,40,.05);
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",sans-serif;font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1440px;margin:0 auto;padding:24px 32px 48px}
+h1,h2,h3,p{margin:0}
+.num{font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* Buttons — pills, 44px targets */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:15px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#F7F8FA}
+.btn-dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn-dark:hover{background:#000}
+.btn:disabled{opacity:.45;cursor:default}
+.btn svg{width:18px;height:18px;flex:none}
+.icon-circle{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.7);flex:none}
+.icon-circle svg{width:20px;height:20px}
+
+/* Top bar */
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;background:var(--card);border-radius:999px;padding:10px 10px 10px 14px;box-shadow:var(--shadow)}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:44px;height:44px;border-radius:50%;background:var(--accent);display:grid;place-items:center}
+.logo svg{width:22px;height:22px}
+.brand b{display:block;font-size:19px;font-weight:700;line-height:1.2}
+.brand span{display:block;font-size:14px;color:var(--muted)}
+.top-actions{display:flex;gap:8px}
+
+/* Hero */
+.hero{display:flex;justify-content:space-between;align-items:flex-end;gap:32px;flex-wrap:wrap;padding:40px 8px 28px}
+.hero h1{font-size:46px;font-weight:700;line-height:1.1;letter-spacing:-0.01em}
+.hero p{margin-top:12px;font-size:18px;color:var(--sec);max-width:560px}
+.stats{display:flex;gap:40px;flex-wrap:wrap}
+.stat .lbl{font-size:15px;color:var(--muted);font-weight:500}
+.stat .val{font-size:48px;font-weight:600;line-height:1.1;margin-top:4px;display:flex;align-items:baseline;gap:10px}
+.stat .val small{font-size:15px;font-weight:600;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;font-size:14px;font-weight:600;white-space:nowrap}
+.chip-ok{color:var(--ok);background:var(--ok-bg)}
+.chip-bad{color:var(--bad);background:var(--bad-bg)}
+.chip-blue{color:#1D4E89;background:#DCE9F9}
+.chip-purple{color:#5B2A86;background:#ECE0F7}
+.chip-gray{color:#3A3A3C;background:#E8E8ED}
+
+/* Status toast */
+#status:empty{display:none}
+#status{margin:0 0 20px}
+.loading{display:inline-flex;align-items:center;gap:12px;background:var(--card);border-radius:999px;padding:12px 20px;font-weight:600;box-shadow:var(--shadow)}
+.spin{width:18px;height:18px;border:2.5px solid #D2D2D7;border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.err{background:var(--bad-bg);color:#6E1212;border-radius:var(--r-lg);padding:16px 20px;display:flex;flex-direction:column;gap:10px;align-items:flex-start;font-size:15px}
+.err pre{white-space:pre-wrap;word-break:break-word;background:#fff;color:var(--text);padding:10px;border-radius:10px;max-height:240px;overflow:auto;font-size:13px;margin:8px 0 0}
+details summary{cursor:pointer;font-weight:600}
+
+/* Grid + cards */
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px;align-items:start}
+.col-4{grid-column:span 4}.col-5{grid-column:span 5}.col-7{grid-column:span 7}
+.stack{display:flex;flex-direction:column;gap:20px;min-width:0}
+.card{background:var(--card);border-radius:var(--r-xl);padding:24px;box-shadow:var(--shadow);min-width:0}
+.card-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:20px}
+.card-head > div:first-child{flex:1 1 200px}
+.card-head h2{font-size:21px;font-weight:600;line-height:1.25}
+.card-head .sub{font-size:15px;color:var(--muted);margin-top:4px}
+.card-actions{display:flex;gap:8px;flex-wrap:nowrap;justify-content:flex-end}
+.card.over{outline:3px dashed var(--accent);outline-offset:-6px}
+.card.busy{opacity:.7;pointer-events:none}
+
+/* Upload / original */
+.dropzone{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;min-height:380px;border:2px dashed #C9CCD3;border-radius:var(--r-lg);background:var(--well);cursor:pointer;padding:24px}
+.dropzone:hover{border-color:var(--accent)}
+.dropzone .icon-circle{width:64px;height:64px;background:#DCE9F9;margin-bottom:6px}
+.dropzone .icon-circle svg{width:28px;height:28px}
+.dropzone b{font-size:19px;font-weight:600}
+.dropzone span{font-size:15px;color:var(--muted)}
+#file{display:none}
+#orig img{width:100%;border-radius:var(--r-lg);display:block;border:1px solid var(--line)}
+.placeholder{display:flex;align-items:center;justify-content:center;text-align:center;min-height:160px;border-radius:var(--r-lg);background:var(--well);color:var(--muted);font-size:15px;padding:24px}
+
+/* Score cards (pastel gradients — always dark text on them) */
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.score-card{border-radius:var(--r-xl);padding:22px;min-height:240px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:var(--shadow)}
+.score-card .lbl{font-size:18px;font-weight:600;line-height:1.25}
+.score-card .big{font-size:60px;font-weight:700;line-height:1;letter-spacing:-0.02em}
+.score-card .big small{font-size:20px;font-weight:600;color:var(--sec);letter-spacing:0}
+.score-card .cap{font-size:15px;color:var(--sec);margin-top:8px}
+.score-card .row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.g-warm{background:radial-gradient(120% 90% at 0% 0%,#E6DCFA 0%,rgba(230,220,250,0) 55%),radial-gradient(90% 90% at 100% 15%,#FFD4C4 0%,rgba(255,212,196,0) 60%),radial-gradient(90% 90% at 30% 100%,#FFD3E3 0%,rgba(255,211,227,0) 60%),#FBEFEC}
+.g-cool{background:radial-gradient(120% 90% at 0% 0%,#D3F4EA 0%,rgba(211,244,234,0) 55%),radial-gradient(90% 90% at 100% 10%,#D0E3FF 0%,rgba(208,227,255,0) 60%),radial-gradient(90% 90% at 40% 100%,#D8F0FB 0%,rgba(216,240,251,0) 60%),#EAF3F8}
+
+/* Segmented control */
+.seg{display:inline-flex;background:var(--well);border-radius:999px;padding:4px;gap:2px}
+.seg button{height:36px;padding:0 16px;border:none;border-radius:999px;background:transparent;font:inherit;font-size:14px;font-weight:600;color:var(--sec);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+
+/* Contrast bars */
+.pairs{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:16px}
+.pair-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.pair-name{flex:1;font-size:15px;font-weight:500;min-width:0}
+.pair-ratio{font-size:15px;font-weight:600}
+.bar{position:relative;height:8px;border-radius:4px;background:#E8E8ED}
+.bar .fill{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--accent)}
+.bar .fill.fail{background:#C2410C}
+.bar .tick{position:absolute;top:-4px;bottom:-4px;left:64.3%;width:2px;background:var(--text);border-radius:1px}
+.legend{font-size:14px;color:var(--muted);margin-top:16px}
+
+/* Issues list */
+.issues{list-style:none;padding:0;margin:0}
+.issue{display:flex;flex-direction:column;gap:6px;padding:18px 0;border-top:1px solid var(--line)}
+.issue:first-child{border-top:none;padding-top:0}
+.issue .chip{align-self:flex-start;margin-bottom:4px}
+.issue .where{font-size:17px;font-weight:600;line-height:1.3}
+.issue .detail{font-size:15px;color:var(--sec)}
+.issue .rule{font-size:14px;color:var(--muted)}
+.count{min-width:36px;height:36px;padding:0 10px;border-radius:999px;background:var(--ink);color:#fff;display:inline-grid;place-items:center;font-size:15px;font-weight:600}
+
+/* Poster previews */
+.well{background:#E4E6EB;border-radius:var(--r-lg);padding:20px}
+#scaleWrap{width:100%;overflow:hidden;position:relative;border-radius:12px}
+#scaler{width:1080px;transform-origin:top left}
+#scaler:has(> .placeholder){width:auto}
+.check{display:flex;align-items:center;gap:8px;margin-top:16px;font-size:15px;font-weight:600}
+#aiOut img{width:100%;border-radius:12px;display:block}
+.note{font-size:14px;color:var(--muted)}
+
+
+/* Ratio switch */
+.switch{gap:10px}
+.switch .knob{position:relative;width:40px;height:24px;border-radius:999px;background:#AEAEB2;flex:none;transition:background .15s}
+.switch .knob::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s}
+.switch[aria-checked="true"] .knob{background:var(--accent)}
+.switch[aria-checked="true"] .knob::after{left:19px}
+/* AI art director + review */
+.ai-panel{margin-top:16px;background:var(--well);border-radius:var(--r-lg);padding:16px 18px;font-size:15px}
+.ai-panel + .ai-panel{margin-top:12px}
+.ai-score{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ai-score b{font-size:22px;font-weight:700}
+.ai-score span:last-child{color:var(--muted)}
+.ai-list{margin:10px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:6px;color:var(--sec)}
+.ai-label{font-size:14px;font-weight:600;color:var(--muted);margin-top:12px}
+.ai-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ai-chips .chip{height:auto;min-height:28px;padding:4px 12px;white-space:normal}
+.ai-read{color:var(--sec)}
+.ai-note{color:var(--sec);margin-top:4px}
+
+@media (max-width:1200px){
+  .col-4{grid-column:span 6}.col-4.issues-col{grid-column:span 12}
+  .col-5,.col-7{grid-column:span 12}
+}
+@media (max-width:760px){
+  .wrap{padding:16px 16px 40px}
+  .col-4{grid-column:span 12}
+  .hero h1{font-size:34px}
+  .stat .val{font-size:40px}
+  .top{border-radius:var(--r-xl);flex-wrap:wrap;padding:12px}
+  .top-actions{width:100%;flex-wrap:wrap}
+  .top-actions .btn{flex:1}
+  .top-actions .switch{flex-basis:100%;justify-content:flex-start}
+  .brand span{display:none}
+  .hero{padding:28px 4px 20px;gap:24px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:20px 24px;width:100%}
+  .stat .val{font-size:36px;flex-wrap:wrap;gap:6px 8px}
+  .duo{grid-template-columns:1fr}
+  .card-actions{flex-wrap:wrap;justify-content:flex-start}
+  .score-card{min-height:180px}
+}
+</style>
+<style id="posterStyle"></style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 9.5 5h1L16 19"/><path d="M6.5 13.5h7"/><path d="M17 9v10"/><path d="M17 12.5c.8-1.6 2.2-2.2 3.5-1.6"/></svg></div>
+      <div><b>ReadAble</b><span>Readable posters, built on Apple HIG</span></div>
+    </div>
+    <div class="top-actions">
+      <button class="btn switch" id="ratioBtn" role="switch" aria-checked="true"><span class="knob" aria-hidden="true"></span>Original ratio: <span id="ratioState">On</span></button>
+      <button class="btn" id="sampleBtn">Try sample</button>
+      <button class="btn btn-dark" id="uploadBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Upload image</button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div>
+      <h1>Make any image readable.</h1>
+      <p>Upload a poster, flyer or ad. ReadAble checks it against Apple's Human Interface Guidelines, strips the AI slop, and rebuilds it with clear type, strong contrast and your brand intact.</p>
+    </div>
+    <div class="stats" aria-live="polite">
+      <div class="stat"><div class="lbl">Before</div><div class="val num"><span id="hBefore">—</span><small>/100</small></div></div>
+      <div class="stat"><div class="lbl">After</div><div class="val num"><span id="hAfter">—</span><small>/100</small><span class="chip chip-ok" id="hDelta" hidden></span></div></div>
+      <div class="stat"><div class="lbl">Issues found</div><div class="val num"><span id="hIssues">—</span></div></div>
+    </div>
+  </section>
+
+  <div id="status" role="status"></div>
+
+  <main class="grid">
+    <section class="card col-4" id="drop">
+      <div class="card-head">
+        <div><h2>Original</h2><p class="sub" id="dropText">PNG, JPG or WebP</p></div>
+      </div>
+      <input id="file" type="file" accept="image/png,image/jpeg,image/webp">
+      <div id="orig">
+        <label class="dropzone" for="file">
+          <span class="icon-circle" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#0A60D6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/></svg></span>
+          <b>Drop your image here</b>
+          <span>Poster, flyer or ad · PNG, JPG or WebP</span>
+        </label>
+      </div>
+    </section>
+
+    <div class="stack col-4">
+      <div class="duo">
+        <div class="score-card g-warm">
+          <div class="row"><p class="lbl">Before</p><span class="icon-circle" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#1C1C1E" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span></div>
+          <div><div class="big num"><span id="beforeNum">—</span><small>/100</small></div><p class="cap" id="beforeNote">Readability score</p></div>
+        </div>
+        <div class="score-card g-cool">
+          <div class="row"><p class="lbl">After</p><span class="icon-circle" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#1C1C1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span></div>
+          <div><div class="big num"><span id="afterNum">—</span><small>/100</small></div><p class="cap" id="afterNote">Readability score</p></div>
+        </div>
+      </div>
+      <section class="card">
+        <div class="card-head">
+          <div><h2>Contrast check</h2><p class="sub">Text against its background</p></div>
+          <div class="seg" role="group" aria-label="Which poster">
+            <button id="segBefore" aria-pressed="true">Original</button><button id="segAfter" aria-pressed="false">Rebuilt</button>
+          </div>
+        </div>
+        <ul class="pairs" id="pairsList"><li class="placeholder">Contrast ratios appear here.</li></ul>
+        <p class="legend">The black line marks 4.5:1, the minimum for readable text.</p>
+      </section>
+    </div>
+
+    <section class="card col-4 issues-col">
+      <div class="card-head">
+        <div><h2>Issues</h2><p class="sub">What makes the original hard to read</p></div>
+        <span class="count num" id="issueCount">0</span>
+      </div>
+      <ul class="issues" id="issuesList"><li class="placeholder">Issues appear here after the check.</li></ul>
+      <button class="btn" id="issuesMore" hidden style="margin-top:16px;width:100%"></button>
+    </section>
+
+    <section class="card col-7">
+      <div class="card-head">
+        <div><h2>Exact-text rebuild</h2><p class="sub" id="rebuildSub">Same words, brand color and logos, minus the clutter</p></div>
+        <div class="card-actions"><button class="btn btn-dark" id="dlBtn" disabled>Download PNG</button></div>
+      </div>
+      <div class="well"><div id="scaleWrap"><div id="scaler"><div class="placeholder">Your rebuild appears here.</div></div></div></div>
+      <p class="check" id="checkLine" hidden></p>
+    </section>
+
+    <section class="card col-5">
+      <div class="card-head">
+        <div><h2>AI-styled version</h2><p class="sub">Planned and reviewed by an AI art director (Claude Opus 5.5), drawn by GPT Image 2.6. Check the text before sharing.</p></div>
+        <div class="card-actions"><button class="btn" id="genBtn" disabled>Regenerate</button><button class="btn" id="fixBtn" hidden>Apply fixes</button><button class="btn" id="aiDlBtn" disabled>Download</button></div>
+      </div>
+      <div class="well"><div id="aiOut"><div class="placeholder">Created automatically after you upload an image.</div></div></div>
+      <div class="ai-panel" id="aiReview" hidden></div>
+      <div class="ai-panel" id="aiDirector" hidden></div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* =====================================================================
+   ReadAble — any image in, a readable, de-slopped version out.
+   1. Vision model (Gemini) extracts content + audits readability (one call).
+   2. Exact-text rebuild renders instantly in HTML/CSS (brand color, logos, original ratio).
+   3. Art director (Claude Opus 5.5, medium reasoning) writes the image prompt from shared principles.
+   4. GPT Image 2.6 generates; the art director reviews the result against the same principles.
+   ===================================================================== */
+
+/* ---------- Shared design principles (used by the art director and the reviewer) ---------- */
+const DESIGN_PRINCIPLES = `ReadAble design principles — anti-AI-slop + Apple Human Interface Guidelines readability:
+1. One message, one focal point. A viewer gets the point in three seconds.
+2. Cut the slop: no stickers, starbursts, glows, lens flares, sparkles, neon outlines, 3D clutter, random emoji, fake UI, fake badges, fake ratings or reviews, collage piles, or repeated slogans. Remove anything that carries no information.
+3. Never invent: no new claims, numbers, names, logos, prices or features. Drop garbled or nonsense text instead of guessing.
+4. Few words. Keep only the essential text, copied exactly. Exception: schedules, menus and price lists keep every item.
+5. Clear hierarchy: one headline, one supporting line, grouped details, one primary call to action.
+6. One typeface family (two at most), regular to bold; no thin weights, no outlined, warped or ALL-CAPS paragraphs, no letter-spacing tricks.
+7. Contrast: every piece of text at least 4.5:1 on a calm, flat or gently tinted background. Never put text over busy imagery.
+8. Size: the smallest text stays easy to read on a phone with the whole image in view (about 2.5% of the image height or more).
+9. Whitespace and alignment: generous margins, one consistent grid, aligned edges.
+10. Color with purpose: brand color(s) plus neutrals, three hues at most; never convey meaning by color alone.
+11. Keep the brand: when a brand is present, reproduce its logo or wordmark exactly and keep its colors (darkened if needed for contrast). Keep at most one real product visual if the product is the subject.
+12. Respect the requested aspect ratio and keep everything inside safe margins.`;
+
+/* ---------- Vision extraction + audit prompt (Gemini) ---------- */
+const SYSTEM_PROMPT = `You read any poster, flyer, ad, social image or infographic, turn its content into JSON for a clean readable rebuild, and audit its readability. Return ONLY valid JSON, no prose, matching this schema:
+{
+ "kind": "event_schedule|event_promo|product_ad|announcement|infographic|menu|social_post|other",
+ "title": string,
+ "subtitle": string,
+ "meta": [string],
+ "stats": [{"value": string, "label": string}],
+ "sections": [{"heading": string, "body": string, "items": [string]}],
+ "schedule": {"tracks": [string], "breaks": [{"label": string, "start": "HH:MM", "end": "HH:MM"}], "sessions": [{"title": string, "speaker": string, "start": "HH:MM", "end": "HH:MM", "track": string, "tag": string}]},
+ "cta": [string],
+ "footer": string,
+ "noise": [string],
+ "brand": {"name": string, "colors": ["#RRGGBB"], "logos": [{"label": string, "box_2d": [ymin, xmin, ymax, xmax]}]},
+ "visuals": [string],
+ "color_pairs": [{"element": string, "text_hex": "#RRGGBB", "bg_hex": "#RRGGBB", "approx_px": number, "bold": boolean}],
+ "issues": [{"type": "low_contrast|small_text|too_many_typefaces|all_caps|decoration|misalignment|color_only|light_weight|clutter|ai_artifacts", "where": string, "detail": string}]
+}
+Rules:
+- Copy kept text exactly as printed (names, titles, numbers, prices, times). Never invent or correct facts. Use empty strings or arrays when something is missing.
+- title = the main headline or product/event name. subtitle = the main tagline. meta = short facts such as date, time, venue, price or version.
+- sections = the real content grouped as on the image (features, benefits, steps, testimonials, contact). Put bullet lists in items. Merge duplicates; at most 8 sections. Never leave a section empty.
+- Pricing: one section per tier, heading = tier name, body = price, items = what the tier includes. Testimonials: one item per quote with the name, e.g. "Great app — Alex P.".
+- stats = real headline numbers only; numbers shown inside mock screenshots or fake dashboards go to noise.
+- schedule: fill ONLY for agendas or timetables, with every session and break; track must be one of tracks. Otherwise leave its arrays empty.
+- cta = calls to action, each listed once.
+- noise = text a clean rebuild should drop: repeated slogans, filler hype, garbled or nonsense words, fake UI labels. List each string once. Do not repeat noise inside the content fields.
+- footer = real disclaimers or credits, shortened only by removing repetition.
+- brand.colors = 1-3 dominant brand colors (not background noise). brand.logos = each distinct logo or wordmark (max 3) with a tight box in 0-1000 normalized coordinates [ymin, xmin, ymax, xmax].
+- visuals = important non-text elements worth keeping (product screenshot, QR code, app store badges, speaker photo).
+- color_pairs: sample the real colors of each distinct text style; estimate size in px relative to a 1080px-wide version of the image.
+- issues: list every readability problem you see: tiny text, many typefaces, ALL CAPS, decoration that carries no information, misalignment, meaning by color alone, thin weights, clutter (too many competing elements), ai_artifacts (garbled text, fake UI, nonsense words). Be specific about where.`;
+
+/* ---------- Art director + reviewer prompts (Claude Opus 5.5) ---------- */
+const DIRECTOR_PROMPT = `You are ReadAble's art director. You turn a cluttered or hard-to-read image into a brief for an image-generation model (OpenAI GPT Image) that will redesign it so it is calm, readable and on-brand.
+
+${DESIGN_PRINCIPLES}
+
+Return ONLY JSON:
+{"read": "one sentence: what this image is and who it is for",
+ "keep_brand": boolean,
+ "brand_notes": "which logos, wordmarks and colors to keep, and where they go",
+ "removed": ["3-8 short phrases naming the slop you are cutting"],
+ "aspect_ratio": "1:1|3:2|2:3|4:3|3:4|16:9|9:16",
+ "image_prompt": "the full prompt",
+ "content": {"title": string, "subtitle": string, "meta": [string], "stats": [{"value": string, "label": string}], "sections": [{"heading": string, "body": string, "items": [string]}], "cta": [string], "footer": string}}
+
+How to write content (it feeds an exact-text HTML rebuild, separate from the image):
+- Copy every kept word exactly from the extracted content. You may only strip repeated punctuation (!!!, ???), emoji, and hype fillers; never reword, translate or add.
+- Drop noise, fake stats, fake reviews and repeated slogans. Keep the real facts a reader needs (product or event name, what it does, who it is for, key features, prices, dates, places, the main call to action, required disclaimers).
+- At most 6 sections with at most 6 items each, at most 4 stats, at most 2 calls to action. Omit the schedule; it is kept as is.
+
+How to write image_prompt:
+- Open with format, aspect ratio and layout in one or two sentences (grid, where the headline sits, where the logo sits).
+- Then the exact text to render, in reading order, each piece in double quotes. Only essential words, copied exactly from the content (aim for under 60 words for promos and ads; schedules, menus and price lists keep every item).
+- Then the style: typeface feel, weights, colors as hex, background, imagery (at most one real product visual if it is the subject), spacing.
+- If keep_brand is true, add: "Reproduce the logo exactly as shown in the reference image(s); do not redraw, restyle or add effects to it."
+- If the logo is a wordmark that already spells the name, do not repeat the name as a separate headline; let the logo be the headline.
+- Legal text: keep at most one short footer line (about 15 words, the exact key clause). A long legal wall cannot be both small and readable, so cut it rather than shrink it.
+- State sizes relative to the image: headline about 8-10% of image height, body about 3.5-4%, nothing below 2.5%.
+- End with "Avoid:" and the specific slop seen in this image.
+- Plain sentences, no markdown, under 2000 characters.`;
+
+const JUDGE_PROMPT = `You are ReadAble's design reviewer. Judge a generated image against the principles and the source content.
+
+${DESIGN_PRINCIPLES}
+
+Return ONLY JSON:
+{"score": integer 0-10,
+ "verdict": "pass|revise",
+ "notes": ["at most 5 short, specific findings, most important first"],
+ "text_errors": ["words that are misspelled, invented or missing"],
+ "revised_prompt": "the full improved prompt that fixes the problems, same format as the prompt used"}
+Give 8 or more only if the text is correct, the hierarchy is clear, there is no slop, and the brand is kept when it matters. verdict is "revise" when the score is below 8.`;
+
+const SAMPLE = {
+ "event": {"title": "Riverside Dev Day — Agenda", "subtitle": "Riverside Developer Community", "date": "Saturday 7 November 2026", "time": "9:00 AM", "venue": "Riverside Hall"},
+ "tracks": ["Main Stage / Workshop Room", "Talk Space"],
+ "breaks": [
+  {"label": "Registration, breakfast & networking", "start": "09:00", "end": "10:00"},
+  {"label": "Lunch", "start": "12:30", "end": "13:30"},
+  {"label": "Coffee break", "start": "14:30", "end": "15:00"}
+ ],
+ "sessions": [
+  {"title": "Opening & Keynote", "speaker": "Clara Voss", "start": "10:00", "end": "10:30", "track": "Main Stage / Workshop Room", "tag": "Keynote"},
+  {"title": "How Search Engines Work", "speaker": "Theo Lindqvist", "start": "10:30", "end": "11:30", "track": "Main Stage / Workshop Room", "tag": "Talk"},
+  {"title": "Design Reviews That Work", "speaker": "Priya Castellan", "start": "11:30", "end": "12:30", "track": "Main Stage / Workshop Room", "tag": "Workshop"},
+  {"title": "Build Your First CLI", "speaker": "Jonah Merrow", "start": "13:30", "end": "14:30", "track": "Main Stage / Workshop Room", "tag": "Workshop"},
+  {"title": "Faster Tests", "speaker": "Lena Okonjo", "start": "15:00", "end": "15:30", "track": "Main Stage / Workshop Room", "tag": "Talk"},
+  {"title": "Community Project Showcase", "speaker": "", "start": "15:30", "end": "16:00", "track": "Main Stage / Workshop Room", "tag": "Showcase"},
+  {"title": "Interactive Quiz Session", "speaker": "Felix Tran", "start": "16:00", "end": "16:30", "track": "Main Stage / Workshop Room", "tag": "Quiz"},
+  {"title": "Closing Keynote", "speaker": "Clara Voss", "start": "16:30", "end": "16:45", "track": "Main Stage / Workshop Room", "tag": "Keynote"},
+  {"title": "From Side Project to Production: What Matters at Every Stage of Growth", "speaker": "Nadia Brandt", "start": "10:30", "end": "11:00", "track": "Talk Space", "tag": "Talk"},
+  {"title": "Choosing Where to Deploy: Servers, Containers and Functions", "speaker": "Omar Vasquez", "start": "11:00", "end": "12:00", "track": "Talk Space", "tag": "Talk"},
+  {"title": "Building a Home Weather Station: Sensors, Data and Alerts", "speaker": "Iris Calloway & Sam Oduya", "start": "12:00", "end": "12:30", "track": "Talk Space", "tag": "Talk"},
+  {"title": "Caching Explained and How It's Applied on the Web", "speaker": "Hana Whitlock", "start": "13:30", "end": "14:30", "track": "Talk Space", "tag": "Talk"},
+  {"title": "Towards Trustworthy Dashboards: Clear Sources, Honest Charts, and Shared Definitions", "speaker": "Marcus Feld", "start": "15:00", "end": "15:45", "track": "Talk Space", "tag": "Talk"}
+ ],
+ "footer": "Powered by Riverside Developer Community · Fictional sample event",
+ "color_pairs": [
+  {"element": "Time labels (09:00, 10:00…)", "text_hex": "#FFFFFF", "bg_hex": "#4285F4", "approx_px": 22, "bold": true},
+  {"element": "Session times on cards", "text_hex": "#202124", "bg_hex": "#FFFFFF", "approx_px": 15, "bold": false},
+  {"element": "Speaker names", "text_hex": "#3C4043", "bg_hex": "#FFFFFF", "approx_px": 17, "bold": false},
+  {"element": "Session titles", "text_hex": "#202124", "bg_hex": "#FFFFFF", "approx_px": 26, "bold": true},
+  {"element": "Tag pill 'TALK'", "text_hex": "#5F3B00", "bg_hex": "#FBBC04", "approx_px": 13, "bold": true},
+  {"element": "Section bars (breaks)", "text_hex": "#202124", "bg_hex": "#FDD663", "approx_px": 18, "bold": true},
+  {"element": "Track headers", "text_hex": "#202124", "bg_hex": "#FFFFFF", "approx_px": 16, "bold": true},
+  {"element": "Footer 'POWERED BY'", "text_hex": "#202124", "bg_hex": "#FFFFFF", "approx_px": 13, "bold": true}
+ ],
+ "issues": [
+  {"type": "too_many_typefaces", "where": "Whole poster", "detail": "Geometric sans for titles plus monospace for times, tags, and section bars."},
+  {"type": "all_caps", "where": "Section bars, tags, track headers", "detail": "ALL CAPS with wide letter spacing slows reading."},
+  {"type": "decoration", "where": "Bottom-right of Talk Space", "detail": "Pink dots, green plus sign, and empty dashed boxes carry no information."},
+  {"type": "misalignment", "where": "'How Search Engines Work' card and time gutter", "detail": "Title is vertically centered while others are top-aligned; gutter times do not line up with card starts."},
+  {"type": "color_only", "where": "Colored top stripes on cards", "detail": "Stripe colors have no label or legend."}
+ ]
+};
+
+const HIERARCHY = "HIG Typography — use size, weight, and color to show a clear hierarchy.";
+const HIG = {
+  low_contrast: "HIG Accessibility — meet minimum contrast: 4.5:1 for text up to 17pt, 3:1 for 18pt+ or bold.",
+  small_text: "HIG Typography — use at least the recommended minimum text size.",
+  light_weight: "HIG Typography — avoid Ultralight, Thin, and Light weights.",
+  too_many_typefaces: "HIG Typography — minimize the number of typefaces.",
+  color_only: "HIG Accessibility — convey information with more than color alone.",
+  clutter: "HIG Layout — give content room; remove elements that don't support the message.",
+  ai_artifacts: "HIG Writing — use clear, accurate language; remove garbled or meaningless text.",
+  all_caps: HIERARCHY, decoration: HIERARCHY, misalignment: HIERARCHY
+};
+
+const $ = id => document.getElementById(id);
+const str = v => (v === null || v === undefined) ? "" : String(v);
+const esc = s => str(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const isObj = x => x && typeof x === "object" && !Array.isArray(x);
+
+/* ---------- Contrast (WCAG 2.x) ---------- */
+function hexRgb(h){
+  h = str(h).trim().replace(/^#/, "");
+  if (h.length === 3) h = h.split("").map(c => c + c).join("");
+  if (!/^[0-9a-f]{6}$/i.test(h)) return null;
+  return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+}
+function lum(rgb){
+  const [r, g, b] = rgb.map(v => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(a, b){
+  const A = hexRgb(a), B = hexRgb(b);
+  if (!A || !B) return null;
+  const l1 = lum(A), l2 = lum(B);
+  return Math.round((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) * 100) / 100;
+}
+function rgbToHsl([r, g, b]){
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  let h = 0, s = 0; const l = (mx + mn) / 2;
+  if (mx !== mn){
+    const d = mx - mn;
+    s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h /= 6;
+  }
+  return [h, s, l];
+}
+function hslToHex([h, s, l]){
+  const f = n => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+  return "#" + [f(0), f(8), f(4)].map(v => v.toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+const toHex = rgb => "#" + rgb.map(v => Math.round(v).toString(16).padStart(2, "0")).join("").toUpperCase();
+// Darken text in 5% lightness steps until it reaches 4.5:1 on every background it sits on.
+function darkenUntil(fg, bgs){
+  let hex = fg.toUpperCase(); const hsl = rgbToHsl(hexRgb(fg)); let guard = 0;
+  while (bgs.some(bg => contrast(hex, bg) < 4.5) && hsl[2] > 0 && guard++ < 25){
+    hsl[2] = Math.max(0, hsl[2] - 0.05); hex = hslToHex(hsl);
+  }
+  return hex;
+}
+
+/* ---------- Rebuild theme (verified in code; brand color becomes the accent) ---------- */
+const BASE = {bg:"#F5F5F7", card:"#FFFFFF", text:"#1C1C1E", secondary:"#3A3A3C", accent:"#0A60D6", breakBg:"#E8E8ED", border:"#D2D2D7"};
+const TAG_COLORS = {
+  keynote:["#1D5C2E","#DDF3E2"], talk:["#7A3E00","#FDEBD3"], workshop:["#8A1F4F","#FADDEA"],
+  showcase:["#1D4E89","#DCE9F9"], quiz:["#5B2A86","#ECE0F7"], other:["#3A3A3C","#E8E8ED"]
+};
+// Use a brand color as accent only if it is a real color (not near-white, near-black or gray).
+function usableBrand(hex){
+  const rgb = hexRgb(hex); if (!rgb) return null;
+  const [, s, l] = rgbToHsl(rgb);
+  return (s >= 0.25 && l >= 0.12 && l <= 0.85) ? toHex(rgb) : null;
+}
+function buildTheme(brandColors = []){
+  const t = {...BASE}, pairs = [], tags = {};
+  const brand = brandColors.map(usableBrand).find(Boolean);
+  if (brand) t.accent = brand;
+  const fix = (name, fg, bgs) => {
+    const out = darkenUntil(fg, bgs);
+    bgs.forEach(bg => pairs.push({element: name, text_hex: out, bg_hex: bg, ratio: contrast(out, bg), changed: out !== fg.toUpperCase()}));
+    return out;
+  };
+  t.text = fix("Primary text (title, headings, times, break rows)", t.text, [t.bg, t.card, t.breakBg]);
+  t.secondary = fix("Secondary text (subtitle, body, speakers, footer)", t.secondary, [t.bg, t.card]);
+  t.accent = fix(brand ? "Brand accent (section labels, stats)" : "Accent (track headers, stats)", t.accent, [t.bg, t.card]);
+  pairs.push({element: "Button text on accent", text_hex: "#FFFFFF", bg_hex: t.accent, ratio: contrast("#FFFFFF", t.accent), changed: false});
+  for (const [k, [fg, bg]] of Object.entries(TAG_COLORS)) tags[k] = [fix("Tag pill: " + k, fg, [bg]), bg];
+  return {t, tags, pairs, brand: !!brand};
+}
+let THEME = buildTheme();
+
+function posterCSS(){
+  const {t} = THEME;
+  return `
+#poster{padding:64px;background:${t.bg};color:${t.text};font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",sans-serif;text-align:left;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:48px}
+#poster *{margin:0;letter-spacing:normal;text-transform:none}
+#poster.exporting *{letter-spacing:0.01px}
+#poster .p-logos{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-bottom:32px}
+#poster .p-logo{display:flex;align-items:center;justify-content:center;padding:12px 20px;border-radius:16px}
+#poster .p-logo img{display:block;max-height:80px;max-width:340px}
+#poster .p-title{font-size:64px;font-weight:700;line-height:1.1}
+#poster .p-title.long{font-size:54px}
+#poster .p-sub{font-size:28px;font-weight:500;color:${t.secondary};line-height:1.3;margin-top:16px}
+#poster .p-sub + .p-sub{margin-top:8px}
+#poster .p-grid{display:grid;gap:24px}
+#poster .p-stat{background:${t.card};border:1px solid ${t.border};border-radius:20px;padding:24px}
+#poster .p-stat-v{font-size:44px;font-weight:700;line-height:1.1;color:${t.accent}}
+#poster .p-stat-l{font-size:22px;font-weight:500;line-height:1.3;color:${t.secondary};margin-top:8px}
+#poster .p-section{background:${t.card};border:1px solid ${t.border};border-radius:20px;padding:28px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+#poster .p-h{font-size:28px;font-weight:600;line-height:1.25;color:${t.text}}
+#poster .p-body{font-size:24px;font-weight:400;line-height:1.4;color:${t.secondary};margin-top:12px}
+#poster .p-items{list-style:none;padding:0;margin:16px 0 0;display:flex;flex-direction:column;gap:12px}
+#poster .p-items li{position:relative;padding-left:28px;font-size:24px;font-weight:400;line-height:1.35;color:${t.text}}
+#poster .p-items li::before{content:"";position:absolute;left:4px;top:12px;width:10px;height:10px;border-radius:50%;background:${t.accent}}
+#poster .p-ctas{display:flex;flex-wrap:wrap;gap:16px}
+#poster .p-cta{font-size:26px;font-weight:600;line-height:1.2;padding:18px 32px;border-radius:999px;background:${t.card};color:${t.text};border:2px solid ${t.border}}
+#poster .p-cta.primary{background:${t.accent};color:#FFFFFF;border-color:${t.accent}}
+#poster .p-tracks{margin-bottom:24px}
+#poster .p-track{font-size:26px;font-weight:600;color:${t.accent};line-height:1.3}
+#poster .p-block{margin-bottom:24px;align-items:start}
+#poster .p-col{display:flex;flex-direction:column;gap:16px}
+#poster .p-break{background:${t.breakBg};color:${t.text};border-radius:16px;padding:24px;display:flex;justify-content:space-between;align-items:flex-start;gap:24px;font-size:24px;font-weight:600;line-height:1.3;margin-bottom:24px}
+#poster .p-break .p-btime{white-space:nowrap}
+#poster .p-card{background:${t.card};border:1px solid ${t.border};border-radius:16px;padding:24px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+#poster .p-row{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+#poster .p-time{font-size:24px;font-weight:500;line-height:1.3;color:${t.text};white-space:nowrap}
+#poster .p-tag{font-size:22px;font-weight:600;line-height:1.3;padding:4px 16px;border-radius:999px;white-space:nowrap}
+#poster .p-stitle{font-size:30px;font-weight:600;line-height:1.25;margin-top:16px;color:${t.text}}
+#poster .p-speaker{font-size:24px;font-weight:400;line-height:1.3;margin-top:8px;color:${t.secondary}}
+#poster .p-footer{font-size:22px;font-weight:400;line-height:1.4;color:${t.secondary};text-align:center;margin-top:auto}`;
+}
+
+/* ---------- Data helpers ---------- */
+function toMin(t){ const m = /(\d{1,2}):(\d{2})/.exec(str(t)); return m ? (+m[1]) * 60 + (+m[2]) : 1e9; }
+function sentenceCase(s){
+  s = str(s).trim();
+  if (/[A-Z]/.test(s) && s === s.toUpperCase() && s.length > 3){ s = s.toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); }
+  return s;
+}
+function tagKey(tag){
+  const s = str(tag).toLowerCase();
+  for (const k of ["keynote", "workshop", "showcase", "quiz", "talk"]) if (s.includes(k)) return k;
+  return "other";
+}
+const range = (a, b) => [str(a).trim(), str(b).trim()].filter(Boolean).join("–");
+const clean = v => str(v).trim();
+const list = (x, f = clean) => (Array.isArray(x) ? x : []).filter(i => i !== null && i !== undefined).map(f);
+
+function normalize(d){
+  d = isObj(d) ? {...d} : {};
+  // Legacy schedule shape (event/tracks/breaks/sessions) → generic shape.
+  if (isObj(d.event) && !d.title){
+    const ev = d.event;
+    d = {...d, kind: "event_schedule", title: ev.title, subtitle: ev.subtitle, meta: [ev.date, ev.time, ev.venue],
+         schedule: {tracks: d.tracks, breaks: d.breaks, sessions: d.sessions}};
+  }
+  const sch = isObj(d.schedule) ? d.schedule : {};
+  const brand = isObj(d.brand) ? d.brand : {};
+  const out = {
+    kind: clean(d.kind) || "other",
+    title: clean(d.title), subtitle: clean(d.subtitle),
+    meta: list(d.meta).filter(Boolean),
+    stats: list(d.stats, x => isObj(x) ? {value: clean(x.value), label: clean(x.label)} : null).filter(x => x && (x.value || x.label)).slice(0, 4),
+    sections: list(d.sections, x => isObj(x) ? {heading: clean(x.heading), body: clean(x.body), items: list(x.items).filter(Boolean)} : null)
+      .filter(x => x && (x.heading || x.body || x.items.length)).slice(0, 8),
+    schedule: {
+      tracks: list(sch.tracks).filter(Boolean),
+      breaks: list(sch.breaks, b => isObj(b) ? {label: clean(b.label), start: clean(b.start), end: clean(b.end)} : null).filter(Boolean),
+      sessions: list(sch.sessions, s => isObj(s) ? {title: clean(s.title), speaker: clean(s.speaker), start: clean(s.start), end: clean(s.end), track: clean(s.track), tag: clean(s.tag)} : null).filter(Boolean)
+    },
+    cta: [...new Set(list(d.cta).filter(Boolean))].slice(0, 3),
+    footer: clean(d.footer),
+    noise: [...new Set(list(d.noise).filter(Boolean))],
+    brand: {name: clean(brand.name), colors: list(brand.colors).filter(c => hexRgb(c)), logos: list(brand.logos, l => isObj(l) ? l : null).filter(Boolean)},
+    visuals: list(d.visuals).filter(Boolean),
+    color_pairs: list(d.color_pairs, p => isObj(p) ? p : null).filter(Boolean),
+    issues: list(d.issues, i => isObj(i) ? i : null).filter(Boolean)
+  };
+  const s = out.schedule;
+  if (s.sessions.length){
+    if (!s.tracks.length) s.tracks.push(s.sessions.find(x => x.track)?.track || "Schedule");
+    for (const x of s.sessions){
+      if (!x.track) x.track = s.tracks[0];
+      if (!s.tracks.includes(x.track)) s.tracks.push(x.track);
+    }
+  }
+  if (!out.title) out.title = out.brand.name || "Untitled";
+  return out;
+}
+
+/* ---------- Audit (never trust the model's math) ---------- */
+function audit(d){
+  const pairs = d.color_pairs.map(p => ({element: str(p.element), text_hex: str(p.text_hex), bg_hex: str(p.bg_hex), approx_px: Number(p.approx_px), ratio: contrast(p.text_hex, p.bg_hex)})).filter(p => p.ratio !== null);
+  const issues = d.issues.map(i => ({type: str(i.type).trim() || "other", where: str(i.where), detail: str(i.detail)}));
+  for (const p of pairs){
+    if (p.ratio < 4.5) issues.push({type: "low_contrast", where: p.element, detail: `${p.ratio.toFixed(2)}:1 — needs 4.5:1 (${p.text_hex} on ${p.bg_hex})`, auto: true});
+    if (p.approx_px > 0 && p.approx_px < 24) issues.push({type: "small_text", where: p.element, detail: `~${Math.round(p.approx_px)}px on a 1080px-wide image — needs at least 24px`, auto: true});
+  }
+  if (d.noise.length) issues.push({type: "clutter", where: "Repeated and filler text", detail: `${d.noise.length} piece${d.noise.length > 1 ? "s" : ""} of repeated, filler or garbled text, e.g. “${d.noise[0].slice(0, 80)}”. The rebuild drops ${d.noise.length > 1 ? "them" : "it"}.`, auto: true});
+  const seen = new Set(), uniq = [];
+  for (const i of issues){ const k = i.type + "|" + i.where.trim().toLowerCase(); if (!seen.has(k)){ seen.add(k); uniq.push(i); } }
+  const pass = pairs.filter(p => p.ratio >= 4.5).length;
+  const base = pairs.length ? Math.round(100 * pass / pairs.length) : 100;
+  const score = Math.max(0, Math.min(100, base - 4 * uniq.length));
+  return {pairs, issues: uniq, pass, base, score};
+}
+function afterAudit(){
+  const pass = THEME.pairs.filter(p => p.ratio >= 4.5).length;
+  const score = Math.max(0, Math.min(100, Math.round(100 * pass / THEME.pairs.length)));
+  return {pass, total: THEME.pairs.length, score};
+}
+
+/* ---------- Aspect ratio ---------- */
+const ASPECTS = {"1:1": 1, "3:2": 1.5, "2:3": 2 / 3, "4:3": 4 / 3, "3:4": 3 / 4, "16:9": 16 / 9, "9:16": 9 / 16, "21:9": 21 / 9};
+function nearestAspect(r){
+  let best = "1:1", bd = Infinity;
+  for (const [k, v] of Object.entries(ASPECTS)){ const dd = Math.abs(Math.log(r) - Math.log(v)); if (dd < bd){ bd = dd; best = k; } }
+  return best;
+}
+// Canvas for the exact-text rebuild: wider for landscape originals so content can fit the original ratio.
+function posterLayout(){
+  if (state.keepRatio && state.ratio){
+    const r = state.ratio, W = r >= 1.15 ? 1600 : r >= 0.9 ? 1280 : 1080;
+    return {W, H: Math.round(W / r)};
+  }
+  return {W: 1080, H: null};
+}
+
+/* ---------- Exact-text rebuild ---------- */
+function balancedCols(n, max){ return n <= max ? n : Math.ceil(n / Math.ceil(n / max)); }
+function renderSchedule(sch){
+  const {tags} = THEME, tracks = sch.tracks, n = tracks.length;
+  const breaks = [...sch.breaks].sort((a, b) => toMin(a.start) - toMin(b.start));
+  const blocks = Array.from({length: breaks.length + 1}, () => []);
+  for (const s of sch.sessions) blocks[breaks.filter(b => toMin(b.start) <= toMin(s.start)).length].push(s);
+  const cols = `grid-template-columns:repeat(${n},minmax(0,1fr))`;
+  const card = s => {
+    const [fg, bg] = tags[tagKey(s.tag)];
+    const pill = s.tag ? `<span class="p-tag" style="color:${fg};background:${bg}">${esc(sentenceCase(s.tag))}</span>` : "";
+    return `<div class="p-card">
+      <div class="p-row"><span class="p-time">${esc(range(s.start, s.end))}</span>${pill}</div>
+      <p class="p-stitle">${esc(s.title)}</p>
+      ${s.speaker ? `<p class="p-speaker">${esc(s.speaker)}</p>` : ""}
+    </div>`;
+  };
+  const block = items => !items.length ? "" : `<div class="p-grid p-block" style="${cols}">` + tracks.map(tr =>
+    `<div class="p-col">${items.filter(s => s.track === tr).sort((a, b) => toMin(a.start) - toMin(b.start)).map(card).join("")}</div>`).join("") + `</div>`;
+  let html = `<div><div class="p-grid p-tracks" style="${cols}">${tracks.map(t => `<div class="p-track">${esc(sentenceCase(t))}</div>`).join("")}</div>`;
+  blocks.forEach((items, i) => {
+    html += block(items);
+    if (i < breaks.length) html += `<div class="p-break"><span>${esc(sentenceCase(breaks[i].label))}</span><span class="p-btime">${esc(range(breaks[i].start, breaks[i].end))}</span></div>`;
+  });
+  return html + `</div>`;
+}
+function renderPoster(d){
+  const {W, H} = posterLayout();
+  const maxCols = W >= 1600 ? 4 : 3;
+  const logos = (state.logos || []).filter(l => l.clean);
+  let html = `<div id="poster" style="width:${W}px;${H ? `min-height:${H}px;` : ""}"><header>`;
+  if (logos.length) html += `<div class="p-logos">${logos.map(l => `<div class="p-logo" style="background:${l.bg}"><img src="${l.url}" alt="${esc(l.label || "Logo")}"></div>`).join("")}</div>`;
+  html += `<h1 class="p-title${d.title.length > 40 ? " long" : ""}">${esc(d.title)}</h1>`;
+  if (d.subtitle) html += `<p class="p-sub">${esc(d.subtitle)}</p>`;
+  if (d.meta.length) html += `<p class="p-sub">${esc(d.meta.join(" · "))}</p>`;
+  html += `</header>`;
+  if (d.stats.length) html += `<div class="p-grid" style="grid-template-columns:repeat(${d.stats.length},minmax(0,1fr))">${d.stats.map(s =>
+    `<div class="p-stat">${s.value ? `<p class="p-stat-v">${esc(s.value)}</p>` : ""}${s.label ? `<p class="p-stat-l">${esc(s.label)}</p>` : ""}</div>`).join("")}</div>`;
+  if (d.schedule.sessions.length) html += renderSchedule(d.schedule);
+  const sections = d.sections.filter(s => s.body || s.items.length);
+  if (sections.length){
+    const c = balancedCols(sections.length, maxCols);
+    html += `<div class="p-grid" style="grid-template-columns:repeat(${c},minmax(0,1fr));align-items:start">${sections.map(s => `<section class="p-section">
+      ${s.heading ? `<h2 class="p-h">${esc(sentenceCase(s.heading))}</h2>` : ""}
+      ${s.body ? `<p class="p-body">${esc(s.body)}</p>` : ""}
+      ${s.items.length ? `<ul class="p-items">${s.items.map(i => `<li>${esc(i)}</li>`).join("")}</ul>` : ""}
+    </section>`).join("")}</div>`;
+  }
+  if (d.cta.length) html += `<div class="p-ctas">${d.cta.map((c, i) => `<span class="p-cta${i === 0 ? " primary" : ""}">${esc(sentenceCase(c))}</span>`).join("")}</div>`;
+  if (d.footer) html += `<p class="p-footer">${esc(d.footer)}</p>`;
+  html += `</div>`;
+  $("posterStyle").textContent = posterCSS();
+  $("scaler").style.width = W + "px";
+  $("scaler").innerHTML = html;
+  $("dlBtn").disabled = false;
+  fitPreview();
+}
+function fitPreview(){
+  const node = $("poster"); if (!node) return;
+  const s = Math.min(1, $("scaleWrap").clientWidth / node.offsetWidth);
+  $("scaler").style.transform = `scale(${s})`;
+  $("scaleWrap").style.height = Math.ceil(node.offsetHeight * s) + "px";
+}
+window.addEventListener("resize", fitPreview);
+
+// Verify the rendered rebuild: smallest font size actually used.
+function minFontPx(){
+  let min = Infinity;
+  $("poster").querySelectorAll("*").forEach(el => {
+    const hasText = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+    if (hasText) min = Math.min(min, parseFloat(getComputedStyle(el).fontSize));
+  });
+  return min;
+}
+
+/* ---------- Logos: crop from the original, keep only clean ones in the HTML rebuild ---------- */
+function loadImage(src){
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("Could not read that image.")); i.src = src; });
+}
+async function cropLogos(file, logos){
+  if (!file || !logos.length) return [];
+  const img = await loadImage(state.previewUrl);
+  const W = img.naturalWidth, H = img.naturalHeight, out = [];
+  for (const l of logos.slice(0, 3)){
+    let b = Array.isArray(l.box_2d) ? l.box_2d.map(Number) : null;
+    if (!b || b.length !== 4 || b.some(v => !isFinite(v))) continue;
+    if (Math.max(...b) <= 1.5) b = b.map(v => v * 1000);           // tolerate 0–1 coordinates
+    let [y0, x0, y1, x1] = b.map(v => Math.max(0, Math.min(1000, v)));
+    if (y1 - y0 < 8 || x1 - x0 < 8) continue;                       // degenerate
+    if ((y1 - y0) * (x1 - x0) / 1e6 > 0.25) continue;               // too big to be a logo
+    const padY = (y1 - y0) * 0.06, padX = (x1 - x0) * 0.06;
+    y0 = Math.max(0, y0 - padY); x0 = Math.max(0, x0 - padX); y1 = Math.min(1000, y1 + padY); x1 = Math.min(1000, x1 + padX);
+    const sx = x0 / 1000 * W, sy = y0 / 1000 * H, sw = (x1 - x0) / 1000 * W, sh = (y1 - y0) / 1000 * H;
+    const aspect = sw / sh; if (aspect < 0.2 || aspect > 12) continue;
+    const scale = Math.min(1, 240 / sh, 900 / sw);
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(sw * scale)); c.height = Math.max(1, Math.round(sh * scale));
+    const x = c.getContext("2d"); x.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    // Edge uniformity: a logo on a calm background has near-uniform border pixels.
+    const px = x.getImageData(0, 0, c.width, c.height).data, edge = [];
+    const at = (i, j) => { const k = (j * c.width + i) * 4; edge.push([px[k], px[k + 1], px[k + 2]]); };
+    for (let i = 0; i < c.width; i += 2){ at(i, 0); at(i, c.height - 1); }
+    for (let j = 0; j < c.height; j += 2){ at(0, j); at(c.width - 1, j); }
+    const mean = [0, 1, 2].map(k => edge.reduce((s, p) => s + p[k], 0) / edge.length);
+    const sd = Math.sqrt(edge.reduce((s, p) => s + [0, 1, 2].reduce((t, k) => t + (p[k] - mean[k]) ** 2, 0) / 3, 0) / edge.length);
+    out.push({label: clean(l.label), url: c.toDataURL("image/png"), ref: c.toDataURL("image/jpeg", 0.9), bg: toHex(mean), clean: sd < 22});
+  }
+  return out;
+}
+
+/* ---------- Audit dashboard ---------- */
+const TYPE_LABEL = {
+  low_contrast: "Low contrast", small_text: "Small text", too_many_typefaces: "Too many typefaces",
+  all_caps: "All caps", decoration: "Decoration", misalignment: "Misalignment",
+  color_only: "Color only", light_weight: "Light weight", clutter: "Clutter", ai_artifacts: "AI artifacts"
+};
+const TYPE_TONE = {
+  low_contrast: "chip-bad", small_text: "chip-bad", ai_artifacts: "chip-bad",
+  too_many_typefaces: "chip-blue", all_caps: "chip-blue", light_weight: "chip-blue",
+  decoration: "chip-purple", misalignment: "chip-purple", color_only: "chip-purple", clutter: "chip-purple"
+};
+const grade = s => s >= 80 ? "Good" : s >= 50 ? "Fair" : "Poor";
+const ui = {audit: null, pairView: "before", showAll: false};
+
+function renderPairs(){
+  const items = ui.pairView === "before" ? (ui.audit?.pairs || []) : THEME.pairs;
+  $("segBefore").setAttribute("aria-pressed", ui.pairView === "before");
+  $("segAfter").setAttribute("aria-pressed", ui.pairView === "after");
+  if (!ui.audit){ $("pairsList").innerHTML = `<li class="placeholder">Contrast ratios appear here.</li>`; return; }
+  $("pairsList").innerHTML = items.length ? items.map(p => {
+    const ok = p.ratio >= 4.5, w = Math.min(100, p.ratio / 7 * 100);
+    return `<li>
+      <div class="pair-top">
+        <span class="pair-name">${esc(p.element)}</span>
+        <span class="pair-ratio num">${p.ratio.toFixed(2)}:1</span>
+        <span class="chip ${ok ? "chip-ok" : "chip-bad"}">${ok ? "Pass" : "Fail"}</span>
+      </div>
+      <div class="bar" aria-hidden="true"><span class="fill${ok ? "" : " fail"}" style="width:${w}%"></span><span class="tick"></span></div>
+    </li>`;
+  }).join("") : `<li class="placeholder">The model reported no color pairs.</li>`;
+}
+const ISSUES_PREVIEW = 4;
+function renderIssues(){
+  const all = ui.audit.issues, shown = ui.showAll ? all : all.slice(0, ISSUES_PREVIEW);
+  $("issuesList").innerHTML = all.length ? shown.map(i => `<li class="issue">
+      <span class="chip ${TYPE_TONE[i.type] || "chip-gray"}">${esc(TYPE_LABEL[i.type] || sentenceCase(i.type.replace(/_/g, " ")))}</span>
+      <p class="where">${esc(i.where || "Whole image")}</p>
+      <p class="detail">${esc(i.detail)}</p>
+      <p class="rule">${esc(HIG[i.type] || HIERARCHY)}</p>
+    </li>`).join("") : `<li class="placeholder">No issues found.</li>`;
+  const more = $("issuesMore");
+  more.hidden = all.length <= ISSUES_PREVIEW;
+  more.textContent = ui.showAll ? "Show fewer" : `Show all ${all.length} issues`;
+  more.setAttribute("aria-expanded", ui.showAll);
+}
+function updateCheckLine(){
+  const node = $("poster"); if (!node || !ui.after) return;
+  const after = ui.after, minPx = minFontPx();
+  const ok = minPx >= 22 && after.pass === after.total;
+  const {H} = state.layout || {};
+  const grew = H && node.offsetHeight > H + 4;
+  $("checkLine").hidden = false;
+  $("checkLine").innerHTML = `<span class="chip ${ok ? "chip-ok" : "chip-bad"}">${ok ? "Passed" : "Check failed"}</span>Smallest text ${minPx}px · ${after.pass} of ${after.total} color pairs at 4.5:1 or better${grew ? " · grew taller than the original ratio to keep text readable" : ""}`;
+}
+function renderAudit(a, after){
+  ui.audit = a; ui.after = after;
+  $("hBefore").textContent = a.score;
+  $("hAfter").textContent = after.score;
+  $("hIssues").textContent = a.issues.length;
+  const delta = after.score - a.score;
+  $("hDelta").hidden = false;
+  $("hDelta").textContent = `${delta >= 0 ? "+" : ""}${delta} pts`;
+  $("beforeNum").textContent = a.score;
+  $("afterNum").textContent = after.score;
+  $("beforeNote").textContent = `${grade(a.score)} · ${a.pass} of ${a.pairs.length} color pairs pass, ${a.issues.length} issues`;
+  $("afterNote").textContent = `${grade(after.score)} · ${after.pass} of ${after.total} color pairs pass, 0 issues`;
+  $("issueCount").textContent = a.issues.length;
+  ui.showAll = false;
+  renderIssues();
+  updateCheckLine();
+  renderPairs();
+}
+
+function run(raw){
+  const d = normalize(raw);
+  state.data = d; state.view = null;
+  THEME = buildTheme(d.brand.colors);
+  $("genBtn").disabled = false;
+  renderPoster(d);
+  state.layout = posterLayout();
+  renderAudit(audit(d), afterAudit());
+}
+// Swap the exact-text rebuild to the art director's distilled content (same exact wording, minus the slop).
+function applyDistilled(){
+  const c = state.director?.content;
+  if (!isObj(c) || !state.data){ $("rebuildSub").textContent = "Same words, brand color and logos, minus the clutter"; return; }
+  const d = state.data;
+  const merged = normalize({kind: d.kind, title: c.title || d.title, subtitle: c.subtitle ?? d.subtitle, meta: c.meta ?? d.meta,
+    stats: c.stats ?? d.stats, sections: c.sections ?? d.sections, cta: c.cta ?? d.cta, footer: c.footer ?? d.footer,
+    schedule: d.schedule, brand: d.brand});
+  state.view = merged;
+  $("rebuildSub").textContent = "Distilled by the art director: same words, minus the clutter";
+  rerenderPoster();
+}
+function rerenderPoster(){
+  if (!state.data) return;
+  renderPoster(state.view || state.data);
+  state.layout = posterLayout();
+  updateCheckLine();
+}
+
+/* ---------- Fixed settings (not user-editable; the key lives on the server) ---------- */
+const VISION_MODEL = "google/gemini-2.5-flash";
+const DIRECTOR_MODEL = "anthropic/claude-opus-5.5";   // art director + reviewer, medium reasoning
+const IMAGE_MODELS = [
+  {model: "openai/gpt-image-2.6-sunburst", api: "images"}, // OpenAI, precision tier — best for exact text
+  {model: "openai/gpt-image-2.6-flare", api: "images"},    // OpenAI, speed tier
+  {model: "google/gemini-3.1-flash-image", api: "chat"}    // last-resort fallback
+];
+
+/* ---------- Status / errors ---------- */
+let timer = null;
+function setBusy(b){ $("drop").classList.toggle("busy", b); $("sampleBtn").disabled = b; $("uploadBtn").disabled = b; $("genBtn").disabled = b || !state.data || state.aiBusy; }
+function startLoading(label){
+  const t0 = Date.now();
+  const draw = () => $("status").innerHTML = `<div class="loading"><span class="spin"></span>${esc(label)}… ${Math.floor((Date.now() - t0) / 1000)}s</div>`;
+  draw(); clearInterval(timer); timer = setInterval(draw, 500);
+  setBusy(true);
+}
+function stopLoading(){ clearInterval(timer); timer = null; setBusy(false); }
+function showError(msg, rawText){
+  $("status").innerHTML = `<div class="err"><strong>${esc(msg)}</strong>
+    ${rawText !== undefined ? `<details><summary>Details</summary><pre>${esc(rawText)}</pre></details>` : ""}
+    <button class="btn" id="errSample">Try the sample instead</button></div>`;
+  $("errSample").onclick = useSample;
+}
+function clearStatus(){ $("status").innerHTML = ""; }
+
+/* ---------- Image input ---------- */
+const state = {file: null, previewUrl: null, ratio: null, keepRatio: true, logos: [], data: null, layout: null,
+               aiUrl: null, aiBusy: false, director: null, review: null, prompt: null, runId: 0};
+function setFile(f){
+  if (!f || !/^image\/(png|jpe?g|webp)$/.test(f.type)){ showError("Please choose a PNG, JPG or WebP image."); return; }
+  state.file = f; state.logos = []; state.ratio = null;
+  if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+  state.previewUrl = URL.createObjectURL(f);
+  $("orig").innerHTML = `<img alt="Original image" src="${state.previewUrl}">`;
+  $("dropText").textContent = f.name;
+  clearStatus();
+  analyze();
+}
+function downscale(file){
+  return new Promise((resolve, reject) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => {
+      if (file === state.file) state.ratio = img.naturalWidth / img.naturalHeight;
+      const s = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+      const x = c.getContext("2d");
+      x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(u);
+      resolve(c.toDataURL("image/jpeg", 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(u); reject(new Error("Could not read that image.")); };
+    img.src = u;
+  });
+}
+
+/* ---------- Model calls (through our server, which adds the key) ---------- */
+async function callModel(payload, timeoutMs, path = "/api/chat"){
+  const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), timeoutMs);
+  let res, body;
+  try {
+    res = await fetch(path, {method: "POST", signal: ctrl.signal, headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)});
+    body = await res.text();
+  } catch (e){
+    if (e.name === "AbortError") throw new Error(`Timed out after ${timeoutMs / 1000} seconds.`);
+    throw new Error("Can't reach the ReadAble server. Start it with: python3 server.py");
+  } finally { clearTimeout(to); }
+  let j = null; try { j = JSON.parse(body); } catch {}
+  const err = j?.choices?.[0]?.error?.message || (!res.ok || !j?.choices ? j?.error?.message : null);
+  if (!res.ok || err){ const e = new Error(err || `Server error ${res.status}`); e.raw = body.slice(0, 4000); throw e; }
+  return {j, body};
+}
+const replyText = j => { const c = j?.choices?.[0]?.message?.content; return Array.isArray(c) ? c.map(p => p?.text || "").join("") : str(c); };
+function parseJSON(text){
+  let t = str(text).replace(/```(?:json)?/gi, "").trim();
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a < 0 || b <= a) throw new Error("No JSON object found");
+  return JSON.parse(t.slice(a, b + 1));
+}
+async function askOpus(system, content, timeoutMs){
+  const {j} = await callModel({model: DIRECTOR_MODEL, max_tokens: 8000, reasoning: {effort: "medium"},
+    messages: [{role: "system", content: system}, {role: "user", content}]}, timeoutMs);
+  return parseJSON(replyText(j));
+}
+
+async function analyze(){
+  if (!state.file) return;
+  const runId = ++state.runId;
+  let dataUrl;
+  try { dataUrl = await downscale(state.file); } catch (e){ return showError(e.message); }
+  state.ref = dataUrl;
+  startLoading("Reading your image");
+  try {
+    const {j} = await callModel({
+      model: VISION_MODEL, temperature: 0, max_tokens: 8000,
+      messages: [
+        {role: "system", content: SYSTEM_PROMPT},
+        {role: "user", content: [
+          {type: "text", text: "Extract this image. Return JSON only."},
+          {type: "image_url", image_url: {url: dataUrl}}
+        ]}
+      ]
+    }, 60000);
+    const text = replyText(j);
+    if (!text) throw new Error("The model returned an empty reply.");
+    let parsed;
+    try { parsed = parseJSON(text); } catch { stopLoading(); return showError("Couldn't read this image. Try a clearer one.", text); }
+    if (runId !== state.runId) return;
+    stopLoading(); clearStatus();
+    run(parsed);
+    $("rebuildSub").textContent = "Draft from the original text. The art director is distilling it…";
+    try { state.logos = await cropLogos(state.file, state.data.brand.logos); } catch { state.logos = []; }
+    if (state.logos.some(l => l.clean)) rerenderPoster();
+    makeAIVersion();
+  } catch (e){
+    stopLoading();
+    showError(e.message || "Something went wrong.", e.raw);
+  }
+}
+
+/* ---------- AI-styled version: art director → image model → reviewer ---------- */
+function brief(d){
+  const b = {kind: d.kind, title: d.title, subtitle: d.subtitle, meta: d.meta, stats: d.stats, sections: d.sections,
+             cta: d.cta, footer: d.footer, noise: d.noise, brand: {name: d.brand.name, colors: d.brand.colors},
+             visuals: d.visuals, issues_seen: (ui.audit?.issues || []).slice(0, 12).map(i => `${i.type}: ${i.where}`)};
+  if (d.schedule.sessions.length) b.schedule = d.schedule;
+  return JSON.stringify(b);
+}
+function targetAspect(director){
+  if (state.keepRatio && state.ratio) return nearestAspect(state.ratio);
+  const a = director?.aspect_ratio;
+  return ASPECTS[a] ? a : "2:3";
+}
+function fallbackPrompt(d, aspect){
+  const lines = [d.title, d.subtitle, d.meta.join(" · "), ...d.stats.map(s => `${s.value} ${s.label}`),
+    ...d.sections.flatMap(s => [s.heading, s.body, ...s.items]), ...d.cta].filter(Boolean).slice(0, 30);
+  return `A clean, highly readable ${d.kind.replace(/_/g, " ")} design, aspect ratio ${aspect}. One sans-serif typeface, clear hierarchy, dark text on a calm light background, generous whitespace, one brand accent color${d.brand.colors[0] ? ` (${d.brand.colors[0]})` : ""}. Reproduce any logo from the reference image exactly. Render exactly this text: ${lines.map(l => `"${l}"`).join(", ")}. Avoid: stickers, glows, sparkles, fake UI, emoji, repeated slogans, ALL CAPS, busy backgrounds.`;
+}
+function references(){
+  const refs = [];
+  if (state.ref) refs.push({type: "image_url", image_url: {url: state.ref}});
+  for (const l of state.logos || []) refs.push({type: "image_url", image_url: {url: l.ref}});
+  return refs;
+}
+async function generateWith(prompt, aspect){
+  const refs = references();
+  let lastErr = null;
+  for (const {model, api} of IMAGE_MODELS){
+    try {
+      let url = null, j, body;
+      if (api === "images"){
+        ({j, body} = await callModel({model, prompt, n: 1, aspect_ratio: aspect, quality: "high",
+          output_format: "jpeg", output_compression: 90, // JPEG keeps the reply under Vercel's 4.5 MB limit
+          ...(refs.length ? {input_references: refs} : {})}, 180000, "/api/images"));
+        const img = j?.data?.[0];
+        url = img?.b64_json ? `data:${img.media_type || "image/jpeg"};base64,${img.b64_json}` : (img?.url || null);
+      } else {
+        ({j, body} = await callModel({model, modalities: ["image", "text"],
+          messages: [{role: "user", content: [{type: "text", text: `${prompt}\nAspect ratio: ${aspect}.`}, ...refs]}]}, 180000));
+        const m = j?.choices?.[0]?.message;
+        url = m?.images?.[0]?.image_url?.url || m?.images?.[0]?.url || null;
+      }
+      if (url) return {url, model};
+      lastErr = new Error("No image came back."); lastErr.raw = body.slice(0, 4000);
+    } catch (e){ lastErr = e; if (/timed out/i.test(e.message)) break; }
+  }
+  throw lastErr || new Error("Image generation failed.");
+}
+
+let aiTimer = null;
+function aiStage(label){
+  const t0 = Date.now();
+  clearInterval(aiTimer);
+  const draw = () => $("aiOut").innerHTML = `<div class="placeholder"><span class="loading" style="box-shadow:none;padding:0;background:none"><span class="spin"></span>${esc(label)}… ${Math.floor((Date.now() - t0) / 1000)}s</span></div>`;
+  draw(); aiTimer = setInterval(draw, 500);
+}
+function setAIBusy(b){
+  state.aiBusy = b;
+  $("genBtn").disabled = b || !state.data;
+  $("fixBtn").disabled = b;
+  $("aiDlBtn").disabled = b || !state.aiUrl;
+}
+function renderDirector(){
+  const d = state.director;
+  $("aiDirector").hidden = !d;
+  if (!d) return;
+  $("aiDirector").innerHTML = `<p class="ai-read"><b>Art director:</b> ${esc(d.read || "")}</p>
+    ${Array.isArray(d.removed) && d.removed.length ? `<p class="ai-label">Cutting</p><div class="ai-chips">${d.removed.slice(0, 8).map(r => `<span class="chip chip-gray">${esc(r)}</span>`).join("")}</div>` : ""}
+    ${d.keep_brand && d.brand_notes ? `<p class="ai-label">Keeping</p><p class="ai-note">${esc(d.brand_notes)}</p>` : ""}`;
+}
+function renderReview(){
+  const r = state.review;
+  $("aiReview").hidden = !r;
+  $("fixBtn").hidden = !(r && r.verdict === "revise" && r.revised_prompt);
+  if (!r) return;
+  const score = Math.max(0, Math.min(10, Math.round(Number(r.score) || 0)));
+  const pass = r.verdict !== "revise";
+  const notes = Array.isArray(r.notes) ? r.notes.slice(0, 5) : [];
+  const errs = Array.isArray(r.text_errors) ? r.text_errors.slice(0, 6) : [];
+  $("aiReview").innerHTML = `<div class="ai-score"><span class="chip ${pass ? "chip-ok" : "chip-bad"}">${pass ? "Pass" : "Needs work"}</span><b class="num">${score}/10</b><span>design review</span></div>
+    ${notes.length ? `<ul class="ai-list">${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+    ${errs.length ? `<p class="ai-label">Text problems</p><ul class="ai-list">${errs.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}`;
+}
+// Full pipeline. With `prompt` given (from the reviewer), skip the art director.
+async function makeAIVersion(prompt){
+  const d = state.data; if (!d || state.aiBusy) return;
+  const runId = state.runId;
+  setAIBusy(true);
+  $("genBtn").textContent = "Regenerate";
+  state.review = null; renderReview();
+  try {
+    if (!prompt){
+      aiStage("Art director is planning the redesign");
+      const content = [{type: "text", text:
+        `Constraints: aspect ratio ${state.keepRatio && state.ratio ? `must be ${nearestAspect(state.ratio)} (keep the original)` : "is your choice — pick what reads best"}. ` +
+        `Reference images given to the image model: ${state.ref ? "the original image" : "none (no original uploaded)"}${state.logos.length ? ` plus ${state.logos.length} cropped logo(s)` : ""}.\n` +
+        `Content extracted from the original (kept text is exact; "noise" is text to drop):\n${brief(d)}`}];
+      if (state.ref) content.push({type: "image_url", image_url: {url: state.ref}});
+      try { state.director = await askOpus(DIRECTOR_PROMPT, content, 150000); }
+      catch (e){ state.director = null; console.warn("Art director failed, using fallback prompt:", e); }
+      if (runId !== state.runId) return;
+      renderDirector();
+      applyDistilled();
+    }
+    if (!state.director) $("rebuildSub").textContent = "Same words, brand color and logos, minus the clutter";
+    const aspect = targetAspect(state.director);
+    state.prompt = prompt || clean(state.director?.image_prompt) || fallbackPrompt(d, aspect);
+    aiStage(`Generating the image (${aspect})`);
+    const {url, model} = await generateWith(state.prompt, aspect);
+    if (runId !== state.runId) return;
+    state.aiUrl = url; state.aiModel = model;
+    clearInterval(aiTimer);
+    $("aiOut").innerHTML = `<img alt="AI-styled version" src="${esc(url)}">`;
+    $("aiDlBtn").disabled = false;
+    // Review the result against the same principles.
+    $("aiReview").hidden = false;
+    $("aiReview").innerHTML = `<p class="note"><span class="spin" style="display:inline-block;vertical-align:-3px;margin-right:8px"></span>Reviewing the result…</p>`;
+    try {
+      state.review = await askOpus(JUDGE_PROMPT, [
+        {type: "text", text: `Prompt used:\n${state.prompt}\n\nSource content (exact text; "noise" was meant to be dropped):\n${brief(d)}`},
+        {type: "image_url", image_url: {url}}], 120000);
+    } catch (e){ state.review = null; console.warn("Review failed:", e); }
+    if (runId !== state.runId) return;
+    renderReview();
+  } catch (e){
+    clearInterval(aiTimer);
+    $("aiOut").innerHTML = `<div class="err"><strong>Couldn't create the AI version: ${esc(e.message)}</strong>${e.raw ? `<details><summary>Details</summary><pre>${esc(e.raw)}</pre></details>` : ""}</div>`;
+  } finally {
+    clearInterval(aiTimer);
+    setAIBusy(false);
+  }
+}
+async function downloadAI(){
+  if (!state.aiUrl) return;
+  try {
+    const blob = await (await fetch(state.aiUrl)).blob();
+    const ext = (blob.type.split("/")[1] || "png").replace("jpeg", "jpg");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "readable-ai." + ext;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (e){ showError("Download failed: " + (e.message || e)); }
+}
+
+function useSample(){
+  clearStatus();
+  state.runId++;
+  state.file = null; state.ref = null; state.ratio = null; state.logos = [];
+  state.aiUrl = null; state.director = null; state.review = null;
+  if (state.previewUrl){ URL.revokeObjectURL(state.previewUrl); state.previewUrl = null; }
+  $("orig").innerHTML = `<div class="placeholder">Sample data — no image uploaded</div>`;
+  $("dropText").textContent = "Sample event";
+  run(SAMPLE);
+  $("rebuildSub").textContent = "Same words, brand color and logos, minus the clutter";
+  renderDirector(); renderReview();
+  $("aiDlBtn").disabled = true;
+  $("aiOut").innerHTML = `<div class="placeholder">Click Generate to create an AI-styled version.</div>`;
+}
+
+/* ---------- Download ---------- */
+async function downloadPNG(){
+  const node = $("poster"); if (!node) return;
+  const btn = $("dlBtn"); btn.disabled = true; btn.textContent = "Rendering…";
+  const sc = $("scaler"), wrap = $("scaleWrap"), prev = sc.style.transform;
+  sc.style.transform = "none"; wrap.style.overflow = "visible";   // export the unscaled node
+  // html2canvas draws whole words with canvas fonts that can mismatch the system font,
+  // collapsing spaces. A tiny (invisible) letter-spacing makes it place each glyph at its laid-out position.
+  node.classList.add("exporting");
+  try {
+    const canvas = await html2canvas(node, {scale: 2, backgroundColor: THEME.t.bg});
+    const blob = await new Promise(r => canvas.toBlob(r, "image/png"));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "readable-poster.png";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (e){
+    showError("PNG export failed: " + (e.message || e));
+  } finally {
+    node.classList.remove("exporting");
+    sc.style.transform = prev; wrap.style.overflow = "hidden";
+    btn.disabled = false; btn.textContent = "Download PNG"; fitPreview();
+  }
+}
+
+/* ---------- Aspect-ratio switch ---------- */
+function renderRatioSwitch(){
+  $("ratioBtn").setAttribute("aria-checked", state.keepRatio);
+  $("ratioState").textContent = state.keepRatio ? "On" : "Off";
+}
+function toggleRatio(){
+  state.keepRatio = !state.keepRatio;
+  renderRatioSwitch();
+  rerenderPoster();
+  if (state.aiUrl) $("genBtn").textContent = "Regenerate for new ratio";
+}
+
+/* ---------- Wiring ---------- */
+$("file").addEventListener("change", e => { setFile(e.target.files[0]); e.target.value = ""; });
+const drop = $("drop");
+["dragenter", "dragover"].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); if (ev === "drop" || e.target === drop) drop.classList.remove("over"); }));
+document.addEventListener("drop", e => { const f = e.dataTransfer?.files?.[0]; if (f && !drop.classList.contains("busy")) setFile(f); });
+$("sampleBtn").onclick = useSample;
+$("uploadBtn").onclick = () => $("file").click();
+$("ratioBtn").onclick = toggleRatio;
+$("issuesMore").onclick = () => { ui.showAll = !ui.showAll; renderIssues(); };
+$("segBefore").onclick = () => { ui.pairView = "before"; renderPairs(); };
+$("segAfter").onclick = () => { ui.pairView = "after"; renderPairs(); };
+$("genBtn").onclick = () => makeAIVersion();
+$("fixBtn").onclick = () => { if (state.review?.revised_prompt) makeAIVersion(clean(state.review.revised_prompt)); };
+$("aiDlBtn").onclick = downloadAI;
+$("dlBtn").onclick = downloadPNG;
+renderRatioSwitch();
+</script>
+</body>
+</html>
