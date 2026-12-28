@@ -269,7 +269,7 @@ details summary{cursor:pointer;font-weight:600}
 
     <section class="card col-5">
       <div class="card-head">
-        <div><h2>AI-styled version</h2><p class="sub">Planned and reviewed by an AI art director (Claude Opus 5.5), drawn by GPT Image 2.6. Check the text before sharing.</p></div>
+        <div><h2>AI-styled version</h2><p class="sub">Planned and reviewed by an AI art director (Claude Opus 5.5), drawn by <span id="aiModelName">GPT Image 2.6</span>. Check the text before sharing.</p></div>
         <div class="card-actions"><button class="btn" id="genBtn" disabled>Regenerate</button><button class="btn" id="fixBtn" hidden>Apply fixes</button><button class="btn" id="aiDlBtn" disabled>Download</button></div>
       </div>
       <div class="well"><div id="aiOut"><div class="placeholder">Created automatically after you upload an image.</div></div></div>
@@ -527,7 +527,7 @@ function posterCSS(){
 #poster .p-grid{display:grid;gap:24px}
 #poster .p-stat{background:${t.card};border:1px solid ${t.border};border-radius:20px;padding:24px}
 #poster .p-stat-v{font-size:44px;font-weight:700;line-height:1.1;color:${t.accent}}
-#poster .p-stat-l{font-size:22px;font-weight:500;line-height:1.3;color:${t.secondary};margin-top:8px}
+#poster .p-stat-l{font-size:24px;font-weight:500;line-height:1.3;color:${t.secondary};margin-top:8px}
 #poster .p-section{background:${t.card};border:1px solid ${t.border};border-radius:20px;padding:28px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
 #poster .p-h{font-size:28px;font-weight:600;line-height:1.25;color:${t.text}}
 #poster .p-body{font-size:24px;font-weight:400;line-height:1.4;color:${t.secondary};margin-top:12px}
@@ -546,10 +546,10 @@ function posterCSS(){
 #poster .p-card{background:${t.card};border:1px solid ${t.border};border-radius:16px;padding:24px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
 #poster .p-row{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
 #poster .p-time{font-size:24px;font-weight:500;line-height:1.3;color:${t.text};white-space:nowrap}
-#poster .p-tag{font-size:22px;font-weight:600;line-height:1.3;padding:4px 16px;border-radius:999px;white-space:nowrap}
+#poster .p-tag{font-size:24px;font-weight:600;line-height:1.3;padding:4px 16px;border-radius:999px;white-space:nowrap}
 #poster .p-stitle{font-size:30px;font-weight:600;line-height:1.25;margin-top:16px;color:${t.text}}
 #poster .p-speaker{font-size:24px;font-weight:400;line-height:1.3;margin-top:8px;color:${t.secondary}}
-#poster .p-footer{font-size:22px;font-weight:400;line-height:1.4;color:${t.secondary};text-align:center;margin-top:auto}`;
+#poster .p-footer{font-size:24px;font-weight:400;line-height:1.4;color:${t.secondary};text-align:center;margin-top:auto}`;
 }
 
 /* ---------- Data helpers ---------- */
@@ -806,7 +806,7 @@ function renderIssues(){
 function updateCheckLine(){
   const node = $("poster"); if (!node || !ui.after) return;
   const after = ui.after, minPx = minFontPx();
-  const ok = minPx >= 22 && after.pass === after.total;
+  const ok = minPx >= 24 && after.pass === after.total;
   const {H} = state.layout || {};
   const grew = H && node.offsetHeight > H + 4;
   $("checkLine").hidden = false;
@@ -823,7 +823,7 @@ function renderAudit(a, after){
   $("beforeNum").textContent = a.score;
   $("afterNum").textContent = after.score;
   $("beforeNote").textContent = `${grade(a.score)} · ${a.pass} of ${a.pairs.length} color pairs pass, ${a.issues.length} issues`;
-  $("afterNote").textContent = `${grade(after.score)} · ${after.pass} of ${after.total} color pairs pass, 0 issues`;
+  $("afterNote").textContent = `${grade(after.score)} · ${after.pass} of ${after.total} color pairs pass`;
   $("issueCount").textContent = a.issues.length;
   ui.showAll = false;
   renderIssues();
@@ -860,7 +860,7 @@ function rerenderPoster(){
 }
 
 /* ---------- Fixed settings (not user-editable; the key lives on the server) ---------- */
-const VISION_MODEL = "google/gemini-2.5-flash";
+const VISION_MODEL = "google/gemini-3.8-flash";
 const DIRECTOR_MODEL = "anthropic/claude-opus-5.5";   // art director + reviewer, medium reasoning
 const IMAGE_MODELS = [
   {model: "openai/gpt-image-2.6-sunburst", api: "images"}, // OpenAI, precision tier — best for exact text
@@ -889,9 +889,31 @@ function clearStatus(){ $("status").innerHTML = ""; }
 /* ---------- Image input ---------- */
 const state = {file: null, previewUrl: null, ratio: null, keepRatio: true, logos: [], data: null, layout: null,
                aiUrl: null, aiBusy: false, director: null, review: null, prompt: null, runId: 0};
+// Clear the previous image's results. Raising runId also makes an AI run still in flight stale, so its late replies are ignored.
+function resetResults(){
+  state.runId++;
+  clearInterval(aiTimer);
+  state.data = state.view = state.ref = state.ratio = state.director = state.review = state.aiUrl = null;
+  state.logos = [];
+  ui.audit = ui.after = null;
+  setAIBusy(false); renderDirector(); renderReview(); renderPairs();
+  for (const id of ["hBefore", "hAfter", "hIssues", "beforeNum", "afterNum"]) $(id).textContent = "—";
+  $("beforeNote").textContent = $("afterNote").textContent = "Readability score";
+  $("issueCount").textContent = "0";
+  $("issuesList").innerHTML = `<li class="placeholder">Issues appear here after the check.</li>`;
+  $("hDelta").hidden = $("issuesMore").hidden = $("checkLine").hidden = true;
+  $("scaler").innerHTML = `<div class="placeholder">Your rebuild appears here.</div>`;
+  $("scaler").style.cssText = $("scaleWrap").style.cssText = "";
+  $("rebuildSub").textContent = "Same words, brand color and logos, minus the clutter";
+  $("aiOut").innerHTML = `<div class="placeholder">Created automatically after you upload an image.</div>`;
+  $("aiModelName").textContent = "GPT Image 2.6";
+  $("genBtn").textContent = "Generate";
+  $("dlBtn").disabled = true;
+}
 function setFile(f){
   if (!f || !/^image\/(png|jpe?g|webp)$/.test(f.type)){ showError("Please choose a PNG, JPG or WebP image."); return; }
-  state.file = f; state.logos = []; state.ratio = null;
+  resetResults();
+  state.file = f;
   if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
   state.previewUrl = URL.createObjectURL(f);
   $("orig").innerHTML = `<img alt="Original image" src="${state.previewUrl}">`;
@@ -927,9 +949,12 @@ async function callModel(payload, timeoutMs, path = "/api/chat"){
     body = await res.text();
   } catch (e){
     if (e.name === "AbortError") throw new Error(`Timed out after ${timeoutMs / 1000} seconds.`);
-    throw new Error("Can't reach the ReadAble server. Start it with: python3 server.py");
+    const local = ["localhost", "127.0.0.1"].includes(location.hostname);
+    throw new Error("Can't reach the ReadAble server. " + (local ? "Start it with: python3 server.py" : "Check your connection and try again."));
   } finally { clearTimeout(to); }
   let j = null; try { j = JSON.parse(body); } catch {}
+  // A 429 without JSON is the host's rate limit. OpenRouter's own 429s are JSON with their own message.
+  if (res.status === 429 && !j) throw new Error("You've reached the limit for now. Try again in about 10 minutes.");
   const err = j?.choices?.[0]?.error?.message || (!res.ok || !j?.choices ? j?.error?.message : null);
   if (!res.ok || err){ const e = new Error(err || `Server error ${res.status}`); e.raw = body.slice(0, 4000); throw e; }
   return {j, body};
@@ -951,12 +976,14 @@ async function analyze(){
   if (!state.file) return;
   const runId = ++state.runId;
   let dataUrl;
-  try { dataUrl = await downscale(state.file); } catch (e){ return showError(e.message); }
+  try { dataUrl = await downscale(state.file); }
+  catch (e){ if (runId === state.runId) showError(e.message); return; }
+  if (runId !== state.runId) return;
   state.ref = dataUrl;
   startLoading("Reading your image");
   try {
     const {j} = await callModel({
-      model: VISION_MODEL, temperature: 0, max_tokens: 8000,
+      model: VISION_MODEL, temperature: 0, max_tokens: 8000, reasoning: {effort: "low"}, // thinking counts toward max_tokens
       messages: [
         {role: "system", content: SYSTEM_PROMPT},
         {role: "user", content: [
@@ -964,7 +991,7 @@ async function analyze(){
           {type: "image_url", image_url: {url: dataUrl}}
         ]}
       ]
-    }, 60000);
+    }, 120000);
     const text = replyText(j);
     if (!text) throw new Error("The model returned an empty reply.");
     let parsed;
@@ -973,7 +1000,10 @@ async function analyze(){
     stopLoading(); clearStatus();
     run(parsed);
     $("rebuildSub").textContent = "Draft from the original text. The art director is distilling it…";
-    try { state.logos = await cropLogos(state.file, state.data.brand.logos); } catch { state.logos = []; }
+    let logos = [];
+    try { logos = await cropLogos(state.file, state.data.brand.logos); } catch {}
+    if (runId !== state.runId) return;
+    state.logos = logos;
     if (state.logos.some(l => l.clean)) rerenderPoster();
     makeAIVersion();
   } catch (e){
@@ -1080,9 +1110,11 @@ async function makeAIVersion(prompt){
         `Reference images given to the image model: ${state.ref ? "the original image" : "none (no original uploaded)"}${state.logos.length ? ` plus ${state.logos.length} cropped logo(s)` : ""}.\n` +
         `Content extracted from the original (kept text is exact; "noise" is text to drop):\n${brief(d)}`}];
       if (state.ref) content.push({type: "image_url", image_url: {url: state.ref}});
-      try { state.director = await askOpus(DIRECTOR_PROMPT, content, 150000); }
-      catch (e){ state.director = null; console.warn("Art director failed, using fallback prompt:", e); }
+      let director = null;
+      try { director = await askOpus(DIRECTOR_PROMPT, content, 150000); }
+      catch (e){ console.warn("Art director failed, using fallback prompt:", e); }
       if (runId !== state.runId) return;
+      state.director = director;
       renderDirector();
       applyDistilled();
     }
@@ -1092,26 +1124,32 @@ async function makeAIVersion(prompt){
     aiStage(`Generating the image (${aspect})`);
     const {url, model} = await generateWith(state.prompt, aspect);
     if (runId !== state.runId) return;
-    state.aiUrl = url; state.aiModel = model;
+    state.aiUrl = url;
+    $("aiModelName").textContent = model.startsWith("google/") ? "Gemini 3.1 Flash Image" : "GPT Image 2.6";
     clearInterval(aiTimer);
     $("aiOut").innerHTML = `<img alt="AI-styled version" src="${esc(url)}">`;
     $("aiDlBtn").disabled = false;
     // Review the result against the same principles.
     $("aiReview").hidden = false;
     $("aiReview").innerHTML = `<p class="note"><span class="spin" style="display:inline-block;vertical-align:-3px;margin-right:8px"></span>Reviewing the result…</p>`;
+    let review = null, reviewErr = null;
     try {
-      state.review = await askOpus(JUDGE_PROMPT, [
+      review = await askOpus(JUDGE_PROMPT, [
         {type: "text", text: `Prompt used:\n${state.prompt}\n\nSource content (exact text; "noise" was meant to be dropped):\n${brief(d)}`},
         {type: "image_url", image_url: {url}}], 120000);
-    } catch (e){ state.review = null; console.warn("Review failed:", e); }
+    } catch (e){ reviewErr = e; }
     if (runId !== state.runId) return;
-    renderReview();
+    state.review = review; renderReview();
+    if (reviewErr){
+      $("aiReview").hidden = false;
+      $("aiReview").innerHTML = `<p class="note">This version wasn't reviewed: ${esc(reviewErr.message)}</p>`;
+    }
   } catch (e){
+    if (runId !== state.runId) return;
     clearInterval(aiTimer);
     $("aiOut").innerHTML = `<div class="err"><strong>Couldn't create the AI version: ${esc(e.message)}</strong>${e.raw ? `<details><summary>Details</summary><pre>${esc(e.raw)}</pre></details>` : ""}</div>`;
   } finally {
-    clearInterval(aiTimer);
-    setAIBusy(false);
+    if (runId === state.runId){ clearInterval(aiTimer); setAIBusy(false); }
   }
 }
 async function downloadAI(){
@@ -1128,16 +1166,12 @@ async function downloadAI(){
 
 function useSample(){
   clearStatus();
-  state.runId++;
-  state.file = null; state.ref = null; state.ratio = null; state.logos = [];
-  state.aiUrl = null; state.director = null; state.review = null;
+  resetResults();
+  state.file = null;
   if (state.previewUrl){ URL.revokeObjectURL(state.previewUrl); state.previewUrl = null; }
   $("orig").innerHTML = `<div class="placeholder">Sample data — no image uploaded</div>`;
   $("dropText").textContent = "Sample event";
   run(SAMPLE);
-  $("rebuildSub").textContent = "Same words, brand color and logos, minus the clutter";
-  renderDirector(); renderReview();
-  $("aiDlBtn").disabled = true;
   $("aiOut").innerHTML = `<div class="placeholder">Click Generate to create an AI-styled version.</div>`;
 }
 

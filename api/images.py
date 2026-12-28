@@ -10,6 +10,8 @@ from urllib.parse import urlsplit
 UPSTREAM = "https://openrouter.ai/api/v1/images"
 ALLOWED = {"openai/gpt-image-2.6-sunburst", "openai/gpt-image-2.6-flare"}
 FIELDS = {"model", "prompt", "n", "aspect_ratio", "quality", "output_format", "output_compression", "input_references"}
+MAX_PROMPT = 20_000  # characters
+MAX_IMAGES = 4       # the original plus up to 3 logos
 
 
 def same_origin(headers):
@@ -20,11 +22,16 @@ def same_origin(headers):
 
 
 def clean(body):
-    """Keep only the fields the app uses, or return None if the model is not allowed."""
+    """Keep only the fields the app uses, or return None if the request is not allowed."""
     if not isinstance(body, dict) or not isinstance(body.get("model"), str) or body["model"] not in ALLOWED:
         return None
+    prompt, refs = body.get("prompt"), body.get("input_references", [])
+    if not isinstance(prompt, str) or not 0 < len(prompt) <= MAX_PROMPT:
+        return None
+    if not isinstance(refs, list) or len(refs) > MAX_IMAGES:
+        return None
     out = {k: v for k, v in body.items() if k in FIELDS}
-    out["n"] = 1
+    out["n"], out["quality"] = 1, "high"  # OpenRouter also takes "xhigh" and "max", which cost more
     return out
 
 
@@ -41,7 +48,7 @@ class handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": {"message": "Invalid request body."}})
         body = clean(body)
         if body is None:
-            return self.reply(400, {"error": {"message": "Model not allowed."}})
+            return self.reply(400, {"error": {"message": "Request not allowed."}})
         site = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL", "localhost")
         req = urllib.request.Request(UPSTREAM, data=json.dumps(body).encode(), method="POST", headers={
             "Authorization": f"Bearer {key}", "Content-Type": "application/json",

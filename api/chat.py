@@ -8,9 +8,11 @@ from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlsplit
 
 UPSTREAM = "https://openrouter.ai/api/v1/chat/completions"
-ALLOWED = {"google/gemini-2.5-flash", "google/gemini-3.1-flash-image", "anthropic/claude-opus-5.5"}
+ALLOWED = {"google/gemini-3.8-flash", "google/gemini-3.1-flash-image", "anthropic/claude-opus-5.5"}
 FIELDS = {"model", "messages", "max_tokens", "temperature", "reasoning", "modalities"}
 MAX_TOKENS = 8000
+MAX_TEXT = 50_000  # characters in one request
+MAX_IMAGES = 4     # the original plus up to 3 logos
 
 
 def same_origin(headers):
@@ -20,10 +22,32 @@ def same_origin(headers):
     return bool(host) and urlsplit(headers.get("Origin") or "").netloc == host
 
 
+def small_enough(messages):
+    """True for plain text and image messages within the size the app needs. Input tokens cost money too."""
+    if not isinstance(messages, list):
+        return False
+    text = images = 0
+    for m in messages:
+        if not isinstance(m, dict) or set(m) != {"role", "content"}:
+            return False
+        content = m["content"]
+        for part in content if isinstance(content, list) else [{"type": "text", "text": content}]:
+            kind = part.get("type") if isinstance(part, dict) else None
+            if kind == "text" and isinstance(part.get("text"), str):
+                text += len(part["text"])
+            elif kind == "image_url":
+                images += 1
+            else:
+                return False
+    return 0 < text <= MAX_TEXT and images <= MAX_IMAGES
+
+
 def clean(body):
-    """Keep only the fields the app uses, or return None if the model is not allowed.
+    """Keep only the fields the app uses, or return None if the request is not allowed.
     Without this, OpenRouter's "models", "tools" or "plugins" fields would get past ALLOWED."""
     if not isinstance(body, dict) or not isinstance(body.get("model"), str) or body["model"] not in ALLOWED:
+        return None
+    if not small_enough(body.get("messages")):
         return None
     out = {k: v for k, v in body.items() if k in FIELDS}
     n = out.get("max_tokens")
@@ -44,7 +68,7 @@ class handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": {"message": "Invalid request body."}})
         body = clean(body)
         if body is None:
-            return self.reply(400, {"error": {"message": "Model not allowed."}})
+            return self.reply(400, {"error": {"message": "Request not allowed."}})
         site = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL", "localhost")
         req = urllib.request.Request(UPSTREAM, data=json.dumps(body).encode(), method="POST", headers={
             "Authorization": f"Bearer {key}", "Content-Type": "application/json",

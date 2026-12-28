@@ -31,7 +31,7 @@ Each uploaded image makes several paid model calls, including image generation, 
 Import the repo and set `OPENROUTER_API_KEY` as an environment variable.
 
 > [!WARNING]
-> A public deployment lets anyone who finds it spend your OpenRouter credits. The API only accepts the models and fields the app uses, and rejects calls from other websites, but it has no login or rate limit, and scripts can fake the headers it checks. Use a separate key with a low credit limit, and turn on Vercel's deployment protection or a firewall rate limit.
+> A public deployment lets anyone who finds it spend your OpenRouter credits. The API only accepts the models and fields the app uses, limits the size of each request, and rejects calls from other websites, but it has no login or rate limit, and scripts can fake the headers it checks. Use a separate key with a low credit limit, and turn on Vercel's deployment protection or a firewall rate limit.
 
 ## Privacy
 

@@ -69,7 +69,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply(400, {"error": {"message": "Invalid request body."}})
         body = route.clean(body)
         if body is None:
-            return self.reply(400, {"error": {"message": "Model not allowed."}})
+            return self.reply(400, {"error": {"message": "Request not allowed."}})
         req = urllib.request.Request(
             route.UPSTREAM,
             data=json.dumps(body).encode(),
