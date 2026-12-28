@@ -953,8 +953,8 @@ async function callModel(payload, timeoutMs, path = "/api/chat"){
     throw new Error("Can't reach the ReadAble server. " + (local ? "Start it with: python3 server.py" : "Check your connection and try again."));
   } finally { clearTimeout(to); }
   let j = null; try { j = JSON.parse(body); } catch {}
-  // A 429 without JSON is the host's rate limit. OpenRouter's own 429s are JSON with their own message.
-  if (res.status === 429 && !j) throw new Error("You've reached the limit for now. Try again in about 10 minutes.");
+  // Vercel's firewall marks its own replies with this header. OpenRouter's 429s keep their own message.
+  if (res.status === 429 && (!j || res.headers.get("x-vercel-mitigated"))) throw new Error("You've reached the limit for now. Try again in about 10 minutes.");
   const err = j?.choices?.[0]?.error?.message || (!res.ok || !j?.choices ? j?.error?.message : null);
   if (!res.ok || err){ const e = new Error(err || `Server error ${res.status}`); e.raw = body.slice(0, 4000); throw e; }
   return {j, body};
